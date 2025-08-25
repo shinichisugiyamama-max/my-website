@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>考える訓練HAZOP学習アプリ</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- PWA用設定 -->
+    <meta name="theme-color" content="#1e40af">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="HAZOP学習">
+    
+    <style>
+        /* カスタムスタイル */
+        .card-hover:hover {
+            transform: scale(1.02);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* タッチ操作改善 */
+        button, .clickable {
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div id="app"></div>
+
+    <script>
+        // アプリケーションの状態管理
+        class HAZOPApp {
+            constructor() {
+                this.currentView = 'home';
+                this.selectedLevel = null;
+                this.currentQuestion = 0;
+                this.selectedAnswer = null;
+                this.answers = [];
+                this.showResult = false;
+                this.currentSlide = 0;
+                this.quizAnswers = [];
+                
+                this.levels = [
+                    {
+                        id: 'learning',
+                        title: '学習編：HAZOP基礎知識',
+                        description: 'HAZOP実施前の必須知識を体系的に学習。負の遺産の理解も含む',
+                        subtitle: '📖 効率的な予習でHAZOPの全体像を掌握し、現場力の基盤を構築！',
+                        questions: 0,
+                        color: 'indigo',
+                        type: 'learning'
+                    },
+                    {
+                        id: 'beginner',
+                        title: '初級編：論理的思考力の基礎',
+                        description: 'HAZOPの本質的目的とバイアス排除による論理的思考の重要性を学ぶ',
+                        subtitle: '🧠 ヒューリスティクスとバイアスを排除し、ロジカルシンキングの達人へ！',
+                        questions: 10,
+                        color: 'green',
+                        type: 'quiz'
+                    },
+                    {
+                        id: 'intermediate',
+                        title: '中級編：HAZOP実施基準の理解',
+                        description: 'HAZOP手順書の詳細な理解と実務的判断力を身につける',
+                        subtitle: '📚 体系的なHAZOP知識で現場のプロフェッショナルへ！',
+                        questions: 5,
+                        color: 'blue',
+                        type: 'quiz'
+                    },
+                    {
+                        id: 'advanced',
+                        title: '上級編：シナリオ分析実践',
+                        description: '具体的な物理現象シナリオの分析と最終事象の予測',
+                        subtitle: '🎯 引っかけを見抜く洞察力で真のリスク評価能力を獲得！',
+                        questions: 3,
+                        color: 'purple',
+                        type: 'quiz'
+                    },
+                    {
+                        id: 'facilitator',
+                        title: 'ファシリテーター編：思考誘導技術',
+                        description: 'HAZOPチームを正しい最終事象へ導く高度なファシリテーション技術',
+                        subtitle: '👥 チームの思考を最適化し、見落としを防ぐリーダーシップを発揮！',
+                        questions: 5,
+                        color: 'orange',
+                        type: 'quiz'
+                    }
+                ];
+
+                this.learningSlides = [
+                    {
+                        title: "現場力とプロセス安全の関係",
+                        content: `
+                            <div class="space-y-6">
+                                <div class="bg-red-50 border border-red-200 p-6 rounded-lg">
+                                    <h3 class="text-xl font-bold text-red-800 mb-4">🚨 現在の危機的状況</h3>
+                                    <ul class="space-y-3 text-red-700">
+                                        <li class="flex items-start">
+                                            <span class="font-bold text-red-600 mr-2">•</span>
+                                            <span><strong class="text-red-800">安全成績上は良くなってきているが、リスクは過去に比べてはるかに高まっている</strong></span>
+                                        </li>
+                                        <li class="flex items-start">
+                                            <span class="font-bold text-red-600 mr-2">•</span>
+                                            <span>老朽化・能力増強による安全率低下</span>
+                                        </li>
+                                        <li class="flex items-start">
+                                            <span class="font-bold text-red-600 mr-2">•</span>
+                                            <span><strong class="text-red-800">現場力低下</strong>により「負の遺産」をカバーできなくなってきている</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                
+                                <div class="bg-blue-50 border border-blue-200 p-6 rounded-lg">
+                                    <h3 class="text-xl font-bold text-blue-800 mb-4">💪 現場力の定義</h3>
+                                    <p class="text-lg text-blue-700 font-semibold">
+                                        やるべきことを「確実に」「継続的に」実施でき、<br/>
+                                        <span class="text-blue-900 text-xl">自ら問題を発見し、考え、解決する力</span>
+                                    </p>
+                                </div>
+                            </div>
+                        `
+                    },
+                    {
+                        title: "負の遺産とは何か",
+                        content: `
+                            <div class="space-y-6">
+                                <div class="bg-purple-50 border border-purple-200 p-6 rounded-lg">
+                                    <h3 class="text-2xl font-bold text-purple-800 mb-4">🏭 負の遺産の定義</h3>
+                                    <p class="font-bold text-xl text-purple-900 mb-3">
+                                        運転・設備管理で、今となっては特別管理せざるを得ない部分
+                                    </p>
+                                    <p class="text-purple-600 font-medium">
+                                        （過去の教育資料に書かれていないこと多い）
+                                    </p>
+                                </div>
+                                
+                                <div class="bg-gray-50 border border-gray-200 p-6 rounded-lg">
+                                    <h3 class="text-xl font-bold text-gray-800 mb-4">📚 負の遺産が生み出される背景</h3>
+                                    <ul class="space-y-3 text-gray-700">
+                                        <li class="flex items-start">
+                                            <span class="font-bold text-blue-600 mr-2">1.</span>
+                                            <span><strong>設置時の情勢/環境・安全配慮範囲・当時の技術レベル</strong>によって現時点では問題となる設計</span>
+                                        </li>
+                                        <li class="flex items-start">
+                                            <span class="font-bold text-blue-600 mr-2">2.</span>
+                                            <span>これまで<strong class="text-blue-800">現場力により「プロセス安全」を保ってきた</strong></span>
+                                        </li>
+                                        <li class="flex items-start">
+                                            <span class="font-bold text-blue-600 mr-2">3.</span>
+                                            <span>現場力低下により、従来カバーできていたリスクが顕在化する危険</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        `
+                    },
+                    {
+                        title: "HAZOPとは何か",
+                        content: `
+                            <div class="space-y-6">
+                                <div class="bg-blue-50 border border-blue-200 p-6 rounded-lg">
+                                    <h3 class="text-2xl font-bold text-blue-800 mb-4">🎯 HAZOPの定義</h3>
+                                    <p class="text-xl text-blue-700 font-bold mb-4">
+                                        Hazard and Operability Study<br/>
+                                        （ハザード・オペラビリティ・スタディ）
+                                    </p>
+                                    <p class="text-lg text-blue-600">
+                                        プロセス設計の安全性と運転性を<strong class="text-blue-800">系統的に検討</strong>する手法
+                                    </p>
+                                </div>
+                                
+                                <div class="bg-green-50 border border-green-200 p-6 rounded-lg">
+                                    <h3 class="text-xl font-bold text-green-800 mb-4">🧠 HAZOPの真の目的</h3>
+                                    <p class="text-lg text-green-700 mb-4">
+                                        <strong class="text-green-900 text-xl">論理的思考力を持った人材を育成し、バイアスに負けない判断力を養うこと</strong>
+                                    </p>
+                                    <ul class="space-y-2 text-green-700">
+                                        <li>• ヒューリスティクス（経験的ショートカット）の排除</li>
+                                        <li>• 正常化バイアスの克服</li>
+                                        <li>• 体系的で再現可能な思考プロセスの習得</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        `
+                    }
+                ];
+
+                this.questionSets = {
+                    beginner: [
+                        {
+                            question: "HAZOPを実施する本質的な目的として最も重要なものは？",
+                            options: [
+                                "法規制への対応",
+                                "論理的思考力を持った人材を育成し、バイアスに負けない判断力を養うこと",
+                                "事故が起きた時の免責のため",
+                                "上司からの指示だから"
+                            ],
+                            correct: 1,
+                            explanation: "HAZOPの真の価値は、参加者が体系的で論理的な思考プロセスを身につけることです。経験や直感だけに頼らず、構造化されたアプローチで潜在リスクを発見する能力を育成します。"
+                        },
+                        {
+                            question: "正常化バイアスとは何を指しますか？",
+                            options: [
+                                "正常な状態を異常と判断してしまうこと",
+                                "異常な状況に直面しても「大丈夫だろう」と楽観視してしまう心理",
+                                "正常な判断ができなくなること",
+                                "他人の判断を正常と思い込むこと"
+                            ],
+                            correct: 1,
+                            explanation: "正常化バイアスは危険な兆候があっても「今まで大丈夫だったから」と楽観視する心理です。HAZOPの「最悪を想定する」思考トレーニングにより、このバイアスを克服できます。"
+                        }
+                    ],
+                    intermediate: [
+                        {
+                            question: "定常HAZOPの主な目的は何ですか？",
+                            options: [
+                                "製品の品質向上",
+                                "化学プロセスのリスク低減とハザードの同定",
+                                "作業効率の向上",
+                                "コスト削減"
+                            ],
+                            correct: 1,
+                            explanation: "定常HAZOPは化学プロセスの安全性向上が主目的です。ハザードを事前に同定し、リスクを分析することで重大事故を予防します。"
+                        }
+                    ],
+                    advanced: [
+                        {
+                            question: "液面制御ループが故障して供給ポンプが起動したまま（流量HIGH）の場合、最も深刻な最終事象は？",
+                            options: [
+                                "ポンプが動き続けるだけで特に問題は発生しない",
+                                "原料フィード継続→満液→オーバーフロー発生→火災・爆発リスク",
+                                "液面制御ループを修理すれば全ての問題が解決する",
+                                "手動でポンプを停止すれば事態は収束する"
+                            ],
+                            correct: 1,
+                            explanation: "液面制御ループの故障により供給が止まらず、タンクオーバーフロー→可燃性液体漏洩→着火により大規模火災・爆発事故に発展する危険があります。"
+                        }
+                    ],
+                    facilitator: [
+                        {
+                            question: "参加者が「いつもこのアラームは無視している」と発言した時の対応は？",
+                            options: [
+                                "「そうですね、問題ないでしょう」と同調し議論継続",
+                                "正常化バイアスを指摘し、アラーム機能しない前提で検討継続",
+                                "時間がないので次の項目に進むことを優先する",
+                                "そのアラームの詳細仕様を調べることを提案する"
+                            ],
+                            correct: 1,
+                            explanation: "これは典型的な正常化バイアスです。ファシリテーターはバイアスを排除し、「アラームが機能しない」前提で論理的にシナリオを進展させる必要があります。"
+                        }
+                    ]
+                };
+
+                this.init();
+            }
+
+            init() {
+                this.render();
+            }
+
+            render() {
+                const app = document.getElementById('app');
+                
+                if (this.currentView === 'home') {
+                    app.innerHTML = this.renderHome();
+                } else if (this.currentView === 'learning') {
+                    app.innerHTML = this.renderLearning();
+                } else if (this.currentView === 'quiz') {
+                    if (this.showResult) {
+                        app.innerHTML = this.renderResult();
+                    } else {
+                        app.innerHTML = this.renderQuiz();
+                    }
+                }
+            }
+
+            renderHome() {
+                return `
+                    <div class="max-w-6xl mx-auto p-6 fade-in">
+                        <div class="text-center mb-12">
+                            <h1 class="text-4xl font-bold text-blue-800 mb-4">
+                                🧠 考える訓練HAZOP学習アプリ
+                            </h1>
+                            <p class="text-xl text-gray-600 leading-relaxed">
+                                HAZOPを通じて論理的思考力を鍛え、バイアスに負けない強い技術者・オペレーターを目指そう！
+                            </p>
+                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 mt-6">
+                                <p class="text-lg text-indigo-800">
+                                    <span class="font-bold">🚀 目標：</span>
+                                    やるべきことを「確実に」「継続的に」実施でき、自ら問題を発見し、考え、解決する力:現場力をレベルアップする!
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            ${this.levels.map(level => `
+                                <button class="bg-${level.color}-50 border-${level.color}-200 border-2 rounded-lg p-6 cursor-pointer card-hover transition-all duration-200 clickable text-left w-full" 
+                                        onclick="event.preventDefault(); event.stopPropagation(); app.selectLevel('${level.id}'); return false;">
+                                    <div class="flex items-center mb-4">
+                                        <div class="bg-${level.color}-500 text-white p-3 rounded-lg mr-4">
+                                            📚
+                                        </div>
+                                        <div>
+                                            <h2 class="text-xl font-bold text-gray-800">${level.title}</h2>
+                                            <p class="text-sm text-gray-600">問題数: ${level.questions}問</p>
+                                        </div>
+                                    </div>
+                                    <p class="text-gray-700 mb-3">${level.description}</p>
+                                    <p class="font-medium text-sm text-gray-800">${level.subtitle}</p>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderLearning() {
+                const slide = this.learningSlides[this.currentSlide];
+                return `
+                    <div class="max-w-5xl mx-auto p-6 fade-in">
+                        <div class="mb-8">
+                            <h1 class="text-3xl font-bold text-indigo-800 mb-4">学習編：HAZOP基礎知識</h1>
+                            <div class="w-full bg-gray-200 rounded-full h-2 mb-6">
+                                <div class="bg-indigo-600 h-2 rounded-full transition-all duration-300" 
+                                     style="width: ${((this.currentSlide + 1) / this.learningSlides.length) * 100}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white border border-gray-200 rounded-lg p-8 mb-6">
+                            <h2 class="text-2xl font-bold mb-6 text-gray-800">${slide.title}</h2>
+                            ${slide.content}
+                        </div>
+
+                        <div class="flex justify-between">
+                            <button onclick="event.preventDefault(); event.stopPropagation(); app.goHome(); return false;" 
+                                    class="bg-gray-500 text-white px-6 py-3 rounded-lg hover:bg-gray-600 transition-colors">
+                                ← レベル選択に戻る
+                            </button>
+                            
+                            <div class="flex space-x-3">
+                                ${this.currentSlide > 0 ? `
+                                    <button onclick="event.preventDefault(); event.stopPropagation(); app.prevSlide(); return false;" 
+                                            class="bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition-colors">
+                                        ← 前のスライド
+                                    </button>
+                                ` : ''}
+                                
+                                ${this.currentSlide < this.learningSlides.length - 1 ? `
+                                    <button onclick="event.preventDefault(); event.stopPropagation(); app.nextSlide(); return false;" 
+                                            class="bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors">
+                                        次のスライド →
+                                    </button>
+                                ` : `
+                                    <button onclick="event.preventDefault(); event.stopPropagation(); app.goHome(); return false;" 
+                                            class="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors">
+                                        学習完了 ✓
+                                    </button>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderQuiz() {
+                const questions = this.getCurrentQuestions();
+                const question = questions[this.currentQuestion];
+                
+                return `
+                    <div class="max-w-4xl mx-auto p-6 fade-in">
+                        <div class="mb-8">
+                            <h1 class="text-3xl font-bold text-blue-800 mb-4">${this.selectedLevel.title}</h1>
+                            <div class="w-full bg-gray-200 rounded-full h-2 mb-6">
+                                <div class="bg-blue-600 h-2 rounded-full transition-all duration-300" 
+                                     style="width: ${((this.currentQuestion + 1) / questions.length) * 100}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-50 rounded-lg p-8 mb-6">
+                            <h2 class="text-xl font-semibold mb-6 text-gray-800">
+                                問${this.currentQuestion + 1}: ${question.question}
+                            </h2>
+
+                            <div class="space-y-3">
+                                ${question.options.map((option, index) => `
+                                    <button onclick="event.preventDefault(); event.stopPropagation(); app.selectAnswer(${index}); return false;" 
+                                            class="w-full p-4 text-left rounded-lg border-2 transition-all duration-200 ${
+                                                this.selectedAnswer === index 
+                                                    ? 'border-blue-500 bg-blue-50 text-blue-800'
+                                                    : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
+                                            }">
+                                        <div class="flex items-center">
+                                            <span class="w-8 h-8 rounded-full border-2 border-current flex items-center justify-center mr-3 text-sm font-semibold">
+                                                ${String.fromCharCode(65 + index)}
+                                            </span>
+                                            ${option}
+                                        </div>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between">
+                            <button onclick="event.preventDefault(); event.stopPropagation(); app.goHome(); return false;" 
+                                    class="bg-gray-500 text-white px-6 py-3 rounded-lg hover:bg-gray-600 transition-colors">
+                                ← レベル選択に戻る
+                            </button>
+                            
+                            <button onclick="event.preventDefault(); event.stopPropagation(); app.nextQuestion(); return false;" 
+                                    ${this.selectedAnswer === null ? 'disabled' : ''} 
+                                    class="px-6 py-3 rounded-lg transition-all duration-200 ${
+                                        this.selectedAnswer !== null 
+                                            ? 'bg-blue-600 text-white hover:bg-blue-700' 
+                                            : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                    }">
+                                ${this.currentQuestion === questions.length - 1 ? '結果を見る' : '次の問題'} →
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderResult() {
+                const questions = this.getCurrentQuestions();
+                const score = this.calculateScore();
+                const percentage = Math.round((score / questions.length) * 100);
+                
+                return `
+                    <div class="max-w-4xl mx-auto p-6 fade-in">
+                        <div class="text-center mb-8">
+                            <h1 class="text-3xl font-bold text-blue-800 mb-4">${this.selectedLevel.title} - テスト結果</h1>
+                            <div class="text-6xl font-bold text-blue-600 mb-4">${score}/${questions.length}</div>
+                            <div class="text-2xl font-semibold text-gray-700 mb-6">正答率: ${percentage}%</div>
+                            
+                            <div class="bg-${percentage >= 80 ? 'green' : 'orange'}-50 rounded-lg p-6 mb-6">
+                                <h2 class="text-2xl font-bold text-${percentage >= 80 ? 'green' : 'orange'}-600 mb-4">
+                                    ${percentage >= 80 ? '🌟 素晴らしい成果！' : '🔥 継続して頑張りましょう！'}
+                                </h2>
+                                <p class="text-lg text-gray-700">
+                                    ${percentage >= 80 
+                                        ? 'HAZOPの基本的な考え方をよく理解されています！' 
+                                        : 'HAZOPは難しい分野ですが、継続が力になります！'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="text-center space-y-4">
+                            <button onclick="event.preventDefault(); event.stopPropagation(); app.resetQuiz(); return false;" 
+                                    class="bg-blue-600 text-white px-8 py-4 rounded-lg hover:bg-blue-700 transition-colors text-lg font-semibold">
+                                🔄 再チャレンジ
+                            </button>
+                            <button onclick="event.preventDefault(); event.stopPropagation(); app.goHome(); return false;" 
+                                    class="bg-gray-600 text-white px-8 py-4 rounded-lg hover:bg-gray-700 transition-colors">
+                                ← レベル選択に戻る
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            selectLevel(levelId) {
+                this.selectedLevel = this.levels.find(l => l.id === levelId);
+                
+                if (this.selectedLevel.type === 'learning') {
+                    this.currentView = 'learning';
+                    this.currentSlide = 0;
+                } else {
+                    this.currentView = 'quiz';
+                    this.currentQuestion = 0;
+                    this.selectedAnswer = null;
+                    this.answers = [];
+                    this.showResult = false;
+                }
+                
+                this.render();
+            }
+
+            selectAnswer(answerIndex) {
+                this.selectedAnswer = answerIndex;
+                this.render();
+            }
+
+            nextQuestion() {
+                if (this.selectedAnswer === null) return;
+                
+                this.answers.push(this.selectedAnswer);
+                const questions = this.getCurrentQuestions();
+
+                if (this.currentQuestion < questions.length - 1) {
+                    this.currentQuestion++;
+                    this.selectedAnswer = null;
+                } else {
+                    this.showResult = true;
+                }
+                
+                this.render();
+            }
+
+            nextSlide() {
+                if (this.currentSlide < this.learningSlides.length - 1) {
+                    this.currentSlide++;
+                    this.render();
+                }
+            }
+
+            prevSlide() {
+                if (this.currentSlide > 0) {
+                    this.currentSlide--;
+                    this.render();
+                }
+            }
+
+            goHome() {
+                this.currentView = 'home';
+                this.selectedLevel = null;
+                this.currentSlide = 0;
+                this.resetQuiz();
+                this.render();
+            }
+
+            resetQuiz() {
+                this.currentQuestion = 0;
+                this.selectedAnswer = null;
+                this.answers = [];
+                this.showResult = false;
+                this.render();
+            }
+
+            getCurrentQuestions() {
+                return this.questionSets[this.selectedLevel.id] || [];
+            }
+
+            calculateScore() {
+                const questions = this.getCurrentQuestions();
+                let correct = 0;
+                this.answers.forEach((answer, index) => {
+                    if (answer === questions[index].correct) {
+                        correct++;
+                    }
+                });
+                return correct;
+            }
+        }
+
+        // アプリケーション初期化
+        let app;
+        
+        // ページ読み込み完了時に初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            app = new HAZOPApp();
+        });
+        
+        // さらなる安全対策：グローバルエラーハンドリング
+        window.addEventListener('error', function(e) {
+            console.error('エラーが発生しました:', e.error);
+            // エラーが発生してもアプリを継続
+        });
+        
+        // タッチイベントの問題対策
+        document.addEventListener('touchstart', function() {}, { passive: true });
+        document.addEventListener('touchend', function() {}, { passive: true });
+        
+        // ブラウザ戻る/進むボタンの制御
+        window.addEventListener('popstate', function(e) {
+            if (app && app.currentView !== 'home') {
+                app.goHome();
+            }
+        });
+    </script>
+</body>
+</html>
